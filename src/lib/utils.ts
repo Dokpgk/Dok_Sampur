@@ -165,7 +165,6 @@ export function normalizeDocRecord(raw: unknown, idx = 0): DocumentItem {
     status: String(item.status || 'Selesai').trim() || 'Selesai',
     description: String(item.description || '').trim(),
     photo,
-    isSample: Boolean(item.isSample),
   };
 }
 

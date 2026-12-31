@@ -152,7 +152,6 @@ async function postSheetAction(
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    // Apps Script sometimes redirects POST responses in ways browsers report as opaque CORS errors.
     if (msg.includes('Failed to fetch')) {
       try {
         await fetch(scriptUrl, {
@@ -182,9 +181,7 @@ async function postSheetAction(
 }
 
 export function addDocumentToSheet(scriptUrl: string, doc: DocumentItem) {
-  const { isSample: _ignored, ...cleanDoc } = doc;
-  void _ignored;
-  return postSheetAction(scriptUrl, { action: 'add', data: cleanDoc });
+  return postSheetAction(scriptUrl, { action: 'add', data: doc });
 }
 
 export function moveDocumentInSheet(scriptUrl: string, id: string, newCategory: string) {

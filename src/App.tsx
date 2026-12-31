@@ -12,7 +12,6 @@ import {
   CATEGORIES_KEY,
   CATEGORY_DESCRIPTIONS,
   DEFAULT_CATEGORIES,
-  DEFAULT_DOCUMENTS,
   DEFAULT_SCRIPT_URL,
   SCRIPT_URL_STORAGE_KEY,
   STORAGE_KEY,
@@ -36,12 +35,21 @@ import { InputModal } from './components/InputModal';
 import { DetailModal } from './components/DetailModal';
 import { LightboxModal } from './components/LightboxModal';
 import { PdfPreviewModal } from './components/PdfPreviewModal';
+import { ConfirmActionModal } from './components/ConfirmActionModal';
 import {
   LoginModal,
   ManageCategoriesModal,
   SheetConfigModal,
 } from './components/AdminModals';
 import { Toast } from './components/Toast';
+
+interface PendingConfirmAction {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  tone: 'primary' | 'danger';
+  execute: () => Promise<void>;
+}
 
 function safeStorageGet(key: string): string | null {
   try {
@@ -95,7 +103,7 @@ function readInitialDocuments(): DocumentItem[] {
   } catch {
     // Ignore corrupted storage
   }
-  return [...DEFAULT_DOCUMENTS];
+  return [];
 }
 
 function readInitialScriptUrl(): string {
@@ -123,8 +131,6 @@ export default function App() {
   const [syncTone, setSyncTone] = useState<SyncTone>('local');
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [isDetailBusy, setIsDetailBusy] = useState<boolean>(false);
-
   const [draggedDocId, setDraggedDocId] = useState<string | null>(null);
 
   // Modal states
@@ -135,6 +141,10 @@ export default function App() {
   const [sheetConfigOpen, setSheetConfigOpen] = useState(false);
   const [activeDetailId, setActiveDetailId] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number>(-1);
+
+  // Confirmation modal state
+  const [confirmAction, setConfirmAction] = useState<PendingConfirmAction | null>(null);
+  const [isConfirmBusy, setIsConfirmBusy] = useState(false);
 
   // Toast
   const [toast, setToast] = useState<ToastItem | null>(null);
@@ -159,13 +169,22 @@ export default function App() {
     safeStorageSet(CATEGORIES_KEY, JSON.stringify(categories));
   }, [categories]);
 
-  // Persist documents
+  // Persist documents locally
   useEffect(() => {
     const saved = safeStorageSet(STORAGE_KEY, JSON.stringify(documents));
     if (!saved) {
       showToast('Penyimpanan browser penuh. Hapus foto lama atau perkecil ukuran foto.', 'error');
     }
   }, [documents, showToast]);
+
+  // Cleanup toast timer on unmount
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Keep currentCategory valid if categories change
   useEffect(() => {
@@ -202,12 +221,11 @@ export default function App() {
         return;
       }
 
-      // Sync remote records cleanly while preserving unsynced local-only records
       if (result.documents.length > 0) {
         setDocuments((prev) => {
           const remoteIds = new Set(result.documents.map((d) => d.id));
           const unsyncedLocal = prev.filter(
-            (d) => !d.isSample && d.status === 'Tersimpan Lokal' && !remoteIds.has(d.id)
+            (d) => d.status === 'Tersimpan Lokal' && !remoteIds.has(d.id)
           );
           return [...unsyncedLocal, ...result.documents];
         });
@@ -221,10 +239,7 @@ export default function App() {
           return next;
         });
       } else {
-        setDocuments((prev) => {
-          const kept = prev.filter((d) => d.isSample || d.status === 'Tersimpan Lokal');
-          return kept;
-        });
+        setDocuments((prev) => prev.filter((d) => d.status === 'Tersimpan Lokal'));
       }
 
       setSyncLabel('Terhubung Sheets');
@@ -251,7 +266,9 @@ export default function App() {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape') return;
-      if (lightboxIndex >= 0) {
+      if (confirmAction) {
+        if (!isConfirmBusy) setConfirmAction(null);
+      } else if (lightboxIndex >= 0) {
         setLightboxIndex(-1);
       } else if (activeDetailId) {
         setActiveDetailId(null);
@@ -270,6 +287,8 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    confirmAction,
+    isConfirmBusy,
     lightboxIndex,
     activeDetailId,
     pdfPreviewOpen,
@@ -420,57 +439,79 @@ export default function App() {
     showToast('Posisi foto diperbarui.', 'success');
   }
 
-  async function handleMoveCategory(id: string, targetCategory: string) {
-    const doc = documents.find((d) => d.id === id);
-    if (!doc || !targetCategory || doc.category === targetCategory) return;
-
+  function requestMoveCategory(doc: DocumentItem, targetCategory: string) {
+    if (!targetCategory || doc.category === targetCategory) return;
     const oldCategory = doc.category;
-    setIsDetailBusy(true);
-    setDocuments((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, category: targetCategory } : d))
-    );
 
-    if (scriptUrl.trim() && !doc.isSample) {
-      const res = await moveDocumentInSheet(scriptUrl.trim(), id, targetCategory);
-      if (!res.ok) {
-        showToast(
-          `Dipindahkan secara lokal, namun gagal di Sheets: ${res.error || 'tidak diketahui'}.`,
-          'info'
+    setConfirmAction({
+      title: 'Pindahkan Kategori?',
+      description: `Pindahkan "${doc.title}" dari "${oldCategory}" ke "${targetCategory}"?`,
+      confirmLabel: 'Ya, Pindahkan',
+      tone: 'primary',
+      execute: async () => {
+        setDocuments((prev) =>
+          prev.map((d) => (d.id === doc.id ? { ...d, category: targetCategory } : d))
         );
-      } else {
-        showToast(`Foto dipindahkan dari "${oldCategory}" ke "${targetCategory}".`, 'success');
-      }
-    } else {
-      showToast(`Foto dipindahkan dari "${oldCategory}" ke "${targetCategory}".`, 'success');
-    }
-
-    setIsDetailBusy(false);
-    setActiveDetailId(null);
+        if (scriptUrl.trim()) {
+          const res = await moveDocumentInSheet(scriptUrl.trim(), doc.id, targetCategory);
+          if (!res.ok) {
+            showToast(
+              `Dipindahkan secara lokal, namun gagal di Sheets: ${res.error || 'tidak diketahui'}.`,
+              'info'
+            );
+          } else {
+            showToast(`Foto dipindahkan dari "${oldCategory}" ke "${targetCategory}".`, 'success');
+          }
+        } else {
+          showToast(`Foto dipindahkan dari "${oldCategory}" ke "${targetCategory}".`, 'success');
+        }
+        setActiveDetailId(null);
+      },
+    });
   }
 
-  async function handleDeleteDocument(id: string) {
-    const doc = documents.find((d) => d.id === id);
-    if (!doc) return;
+  function requestDeleteDocument(doc: DocumentItem) {
+    setConfirmAction({
+      title: 'Hapus Dokumentasi?',
+      description: `Hapus "${doc.title}"? Data juga akan dihapus dari Google Sheets jika terhubung.`,
+      confirmLabel: 'Ya, Hapus',
+      tone: 'danger',
+      execute: async () => {
+        setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
+        if (scriptUrl.trim()) {
+          const res = await deleteDocumentInSheet(scriptUrl.trim(), doc.id);
+          if (!res.ok) {
+            showToast(
+              `Dihapus lokal, namun gagal di Sheets: ${res.error || 'tidak diketahui'}.`,
+              'info'
+            );
+          } else {
+            showToast('Dokumentasi telah dihapus.', 'info');
+          }
+        } else {
+          showToast('Dokumentasi telah dihapus.', 'info');
+        }
+        setActiveDetailId(null);
+        setLightboxIndex(-1);
+      },
+    });
+  }
 
-    setIsDetailBusy(true);
-    setDocuments((prev) => prev.filter((d) => d.id !== id));
-
-    if (scriptUrl.trim() && !doc.isSample) {
-      const res = await deleteDocumentInSheet(scriptUrl.trim(), id);
-      if (!res.ok) {
-        showToast(
-          `Dihapus lokal, namun gagal di Sheets: ${res.error || 'tidak diketahui'}.`,
-          'info'
-        );
-      } else {
-        showToast('Dokumentasi telah dihapus.', 'info');
-      }
-    } else {
-      showToast('Dokumentasi telah dihapus.', 'info');
+  async function handleConfirmExecute() {
+    if (!confirmAction) return;
+    setIsConfirmBusy(true);
+    try {
+      await confirmAction.execute();
+      setConfirmAction(null);
+    } finally {
+      setIsConfirmBusy(false);
     }
+  }
 
-    setIsDetailBusy(false);
-    setActiveDetailId(null);
+  function handleDropDocumentOnCategory(docId: string, targetCategory: string) {
+    const doc = documents.find((d) => d.id === docId);
+    if (!doc) return;
+    requestMoveCategory(doc, targetCategory);
   }
 
   function handleOpenLightboxFromDetail(doc: DocumentItem) {
@@ -579,7 +620,7 @@ export default function App() {
               currentCategory={currentCategory}
               isAdmin={isAdmin}
               onSelectCategory={(cat) => setCurrentCategory(cat)}
-              onDropDocumentOnCategory={(id, targetCat) => void handleMoveCategory(id, targetCat)}
+              onDropDocumentOnCategory={handleDropDocumentOnCategory}
               onOpenManageCategories={() => {
                 if (!isAdmin) {
                   showToast('Silakan login sebagai Admin terlebih dahulu.', 'error');
@@ -613,7 +654,6 @@ export default function App() {
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    {/* Column count segmented control */}
                     <div
                       className="inline-flex items-center gap-0.5 p-1 bg-slate-100 rounded-lg border border-slate-200"
                       role="group"
@@ -681,7 +721,6 @@ export default function App() {
                 </div>
               </section>
 
-              {/* Dynamic Month Header */}
               {filteredDocuments.length > 0 && (
                 <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-sky-900 text-white">
                   <Camera className="w-4 h-4 text-amber-300 shrink-0" />
@@ -689,7 +728,6 @@ export default function App() {
                 </div>
               )}
 
-              {/* Photo Grid */}
               <DocumentGrid
                 documents={filteredDocuments}
                 columns={gridCols}
@@ -720,11 +758,11 @@ export default function App() {
       <DetailModal
         doc={activeDetailDoc}
         categories={categories}
-        isBusy={isDetailBusy}
+        isBusy={isConfirmBusy}
         onClose={() => setActiveDetailId(null)}
         onOpenLightbox={handleOpenLightboxFromDetail}
-        onMoveCategory={handleMoveCategory}
-        onDelete={handleDeleteDocument}
+        onRequestMoveCategory={requestMoveCategory}
+        onRequestDelete={requestDeleteDocument}
       />
 
       <LightboxModal
@@ -773,6 +811,19 @@ export default function App() {
         onClose={() => setSheetConfigOpen(false)}
         onSaveAndTest={handleSaveSheetUrl}
         onResetDefault={handleResetSheetUrl}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title ?? ''}
+        description={confirmAction?.description ?? ''}
+        confirmLabel={confirmAction?.confirmLabel ?? 'Konfirmasi'}
+        tone={confirmAction?.tone ?? 'primary'}
+        isBusy={isConfirmBusy}
+        onConfirm={() => void handleConfirmExecute()}
+        onCancel={() => {
+          if (!isConfirmBusy) setConfirmAction(null);
+        }}
       />
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />

@@ -104,7 +104,8 @@ export function DocumentGrid({
       {documents.map((doc) => {
         const isDragging = draggedDocId === doc.id;
         const isOver = dragOverId === doc.id;
-        const hasError = Boolean(failedImages[doc.id]);
+        const imgKey = `${doc.id}:${doc.photo}`;
+        const hasError = !doc.photo ? true : Boolean(failedImages[imgKey]);
 
         return (
           <button
@@ -151,7 +152,7 @@ export function DocumentGrid({
                   onError={() =>
                     setFailedImages((prev) => ({
                       ...prev,
-                      [doc.id]: true,
+                      [imgKey]: true,
                     }))
                   }
                   className="max-w-full max-h-full w-auto h-auto object-contain transition-transform duration-200 group-hover:scale-[1.03]"

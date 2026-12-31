@@ -10,7 +10,6 @@ export interface DocumentItem {
   status: string;
   description: string;
   photo: string;
-  isSample?: boolean;
 }
 
 export interface UploadedPhoto {

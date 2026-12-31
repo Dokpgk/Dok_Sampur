@@ -10,8 +10,8 @@ interface DetailModalProps {
   isBusy: boolean;
   onClose: () => void;
   onOpenLightbox: (doc: DocumentItem) => void;
-  onMoveCategory: (id: string, targetCategory: string) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
+  onRequestMoveCategory: (doc: DocumentItem, targetCategory: string) => void;
+  onRequestDelete: (doc: DocumentItem) => void;
 }
 
 export function DetailModal({
@@ -20,20 +20,21 @@ export function DetailModal({
   isBusy,
   onClose,
   onOpenLightbox,
-  onMoveCategory,
-  onDelete,
+  onRequestMoveCategory,
+  onRequestDelete,
 }: DetailModalProps) {
   const [targetCategory, setTargetCategory] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     if (doc) {
       setTargetCategory(doc.category);
-      setConfirmDelete(false);
-      setImgFailed(false);
     }
-  }, [doc]);
+  }, [doc?.id, doc?.category]);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [doc?.photo]);
 
   if (!doc) return null;
 
@@ -137,7 +138,7 @@ export function DetailModal({
               <button
                 type="button"
                 disabled={isBusy || targetCategory === doc.category}
-                onClick={() => onMoveCategory(doc.id, targetCategory)}
+                onClick={() => onRequestMoveCategory(doc, targetCategory)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-900 hover:bg-sky-800 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
               >
                 {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -147,37 +148,15 @@ export function DetailModal({
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
-            {confirmDelete ? (
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-rose-700">Hapus dokumentasi ini?</span>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => onDelete(doc.id)}
-                  className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                >
-                  Ya, Hapus
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => setConfirmDelete(false)}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg transition-colors cursor-pointer"
-                >
-                  Batal
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => setConfirmDelete(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-rose-700 bg-rose-50 hover:bg-rose-100 text-sm font-semibold rounded-lg transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Hapus</span>
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => onRequestDelete(doc)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-rose-700 bg-rose-50 hover:bg-rose-100 text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Hapus</span>
+            </button>
 
             <button
               type="button"

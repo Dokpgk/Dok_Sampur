@@ -89,7 +89,7 @@ export function Header({
             <button
               type="button"
               onClick={onOpenSheetConfig}
-              title="Pengaturan Koneksi Google Spreadsheet"
+              title="Pengaturan URL Google Sheets (Apps Script)"
               className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg text-xs font-medium text-sky-50 bg-sky-800/80 hover:bg-sky-700 border border-sky-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
             >
               <Table2 className="w-3.5 h-3.5" />
