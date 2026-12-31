@@ -97,7 +97,16 @@ function readInitialDocuments(): DocumentItem[] {
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed)) {
-        return parsed.map((item, idx) => normalizeDocRecord(item, idx));
+        return parsed
+          .filter((item) => {
+            if (!item || typeof item !== 'object') return false;
+            const rec = item as Record<string, unknown>;
+            if (rec.isSample === true) return false;
+            if (typeof rec.id === 'string' && rec.id.startsWith('sample-')) return false;
+            return true;
+          })
+          .map((item, idx) => normalizeDocRecord(item, idx))
+          .filter((doc) => hasDisplayablePhoto(doc));
       }
     }
   } catch {
@@ -132,6 +141,7 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [draggedDocId, setDraggedDocId] = useState<string | null>(null);
+  const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
 
   // Modal states
   const [inputOpen, setInputOpen] = useState(false);
@@ -242,6 +252,7 @@ export default function App() {
         setDocuments((prev) => prev.filter((d) => d.status === 'Tersimpan Lokal'));
       }
 
+      setFailedPhotoUrls({});
       setSyncLabel('Terhubung Sheets');
       setSyncTone('online');
 
@@ -298,6 +309,11 @@ export default function App() {
     inputOpen,
   ]);
 
+  const handlePhotoError = useCallback((photoUrl: string) => {
+    if (!photoUrl) return;
+    setFailedPhotoUrls((prev) => (prev[photoUrl] ? prev : { ...prev, [photoUrl]: true }));
+  }, []);
+
   // Derived counts, month options, and filtered list
   const countsByCategory = useMemo(() => {
     const map: Record<string, number> = {};
@@ -305,23 +321,24 @@ export default function App() {
       map[cat] = 0;
     });
     documents.forEach((doc) => {
-      if (hasDisplayablePhoto(doc)) {
+      if (hasDisplayablePhoto(doc) && !failedPhotoUrls[doc.photo]) {
         map[doc.category] = (map[doc.category] ?? 0) + 1;
       }
     });
     return map;
-  }, [categories, documents]);
+  }, [categories, documents, failedPhotoUrls]);
 
   const monthOptions = useMemo(() => {
     const set = new Set<string>();
     documents.forEach((doc) => {
+      if (!hasDisplayablePhoto(doc) || failedPhotoUrls[doc.photo]) return;
       const normalized = normalizeMonthString(doc.date);
       if (/^\d{4}-\d{2}$/.test(normalized)) {
         set.add(normalized);
       }
     });
     return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [documents]);
+  }, [documents, failedPhotoUrls]);
 
   const filteredDocuments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -340,6 +357,11 @@ export default function App() {
     });
   }, [documents, currentCategory, selectedMonth, searchQuery]);
 
+  const countableDocuments = useMemo(
+    () => filteredDocuments.filter((doc) => !failedPhotoUrls[doc.photo]),
+    [filteredDocuments, failedPhotoUrls]
+  );
+
   const activeDetailDoc = useMemo(
     () => documents.find((d) => d.id === activeDetailId) ?? null,
     [documents, activeDetailId]
@@ -348,12 +370,12 @@ export default function App() {
   const monthHeaderText = useMemo(() => {
     const monthKey =
       selectedMonth ||
-      (filteredDocuments[0]?.date ? normalizeMonthString(filteredDocuments[0].date) : '');
+      (countableDocuments[0]?.date ? normalizeMonthString(countableDocuments[0].date) : '');
     const monthLabel = monthKey ? formatDateIndo(monthKey) : '';
     return monthLabel
       ? `Dokumentasi ${currentCategory} Bulan ${monthLabel}`
       : `Dokumentasi ${currentCategory}`;
-  }, [currentCategory, selectedMonth, filteredDocuments]);
+  }, [currentCategory, selectedMonth, countableDocuments]);
 
   // Handlers
   async function handleInputSubmit(payload: {
@@ -648,7 +670,7 @@ export default function App() {
                     )}
                   </div>
                   <p className="text-xs font-mono text-slate-500 tabular-nums shrink-0">
-                    {filteredDocuments.length} foto ditampilkan
+                    {countableDocuments.length} foto ditampilkan
                   </p>
                 </div>
 
@@ -678,8 +700,8 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (filteredDocuments.length === 0) {
-                          showToast('Tidak ada foto untuk dicetak atau disimpan PDF.', 'info');
+                        if (countableDocuments.length === 0) {
+                          showToast('Tidak ada foto valid untuk dicetak atau disimpan PDF.', 'info');
                           return;
                         }
                         setPdfPreviewOpen(true);
@@ -721,7 +743,7 @@ export default function App() {
                 </div>
               </section>
 
-              {filteredDocuments.length > 0 && (
+              {countableDocuments.length > 0 && (
                 <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-sky-900 text-white">
                   <Camera className="w-4 h-4 text-amber-300 shrink-0" />
                   <h2 className="text-sm font-semibold truncate">{monthHeaderText}</h2>
@@ -738,6 +760,7 @@ export default function App() {
                 onReorderDocs={handleReorderDocs}
                 onOpenDetail={(doc) => setActiveDetailId(doc.id)}
                 onOpenInput={() => setInputOpen(true)}
+                onPhotoError={handlePhotoError}
               />
             </main>
           </div>
@@ -774,7 +797,7 @@ export default function App() {
 
       <PdfPreviewModal
         open={pdfPreviewOpen}
-        documents={filteredDocuments}
+        documents={countableDocuments}
         title={monthHeaderText}
         categoryName={currentCategory}
         columns={gridCols}

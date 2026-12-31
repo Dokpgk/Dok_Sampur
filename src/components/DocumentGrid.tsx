@@ -13,6 +13,7 @@ interface DocumentGridProps {
   onReorderDocs: (sourceId: string, targetId: string) => void;
   onOpenDetail: (doc: DocumentItem) => void;
   onOpenInput: () => void;
+  onPhotoError?: (photoUrl: string) => void;
 }
 
 export function DocumentGrid({
@@ -25,6 +26,7 @@ export function DocumentGrid({
   onReorderDocs,
   onOpenDetail,
   onOpenInput,
+  onPhotoError,
 }: DocumentGridProps) {
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
@@ -140,7 +142,7 @@ export function DocumentGrid({
                     {doc.title}
                   </span>
                   <span className="text-[11px] text-slate-400 mt-1">
-                    Pratinjau foto gagal dimuat
+                    Foto gagal dimuat · tidak dihitung
                   </span>
                 </div>
               ) : (
@@ -149,12 +151,13 @@ export function DocumentGrid({
                   alt={doc.title}
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  onError={() =>
+                  onError={() => {
                     setFailedImages((prev) => ({
                       ...prev,
                       [imgKey]: true,
-                    }))
-                  }
+                    }));
+                    onPhotoError?.(doc.photo);
+                  }}
                   className="max-w-full max-h-full w-auto h-auto object-contain transition-transform duration-200 group-hover:scale-[1.03]"
                 />
               )}

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Download, FileText, ImageOff, Loader2, Printer, X } from 'lucide-react';
 import type { DocumentItem, GridColumns } from '../types';
 import { buildPdfPages, exportPagesToPdf } from '../lib/pdfExport';
+import { hasDisplayablePhoto } from '../lib/utils';
 
 interface PdfPreviewModalProps {
   open: boolean;
@@ -27,7 +28,15 @@ export function PdfPreviewModal({
   const [isExporting, setIsExporting] = useState(false);
   const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
 
-  const pages = useMemo(() => buildPdfPages(documents, columns), [documents, columns]);
+  const validDocuments = useMemo(
+    () => documents.filter((doc) => hasDisplayablePhoto(doc) && !failedImgs[`${doc.id}:${doc.photo}`]),
+    [documents, failedImgs]
+  );
+
+  const pages = useMemo(
+    () => buildPdfPages(validDocuments, columns),
+    [validDocuments, columns]
+  );
 
   if (!open) return null;
 
@@ -36,7 +45,7 @@ export function PdfPreviewModal({
     const result = await exportPagesToPdf(
       pages,
       title,
-      documents.length,
+      validDocuments.length,
       categoryName,
       columns
     );
@@ -99,7 +108,7 @@ export function PdfPreviewModal({
                 Pratinjau PDF (A4 Vertikal)
               </h3>
               <p className="text-xs text-slate-500 tabular-nums truncate">
-                {documents.length} foto · {pages.length} lembar A4 · {columns} kolom
+                {validDocuments.length} foto · {pages.length} lembar A4 · {columns} kolom
               </p>
             </div>
           </div>
@@ -194,7 +203,7 @@ export function PdfPreviewModal({
                       </h4>
                       {pageIdx === 0 && (
                         <p className="text-[9.5px] text-slate-500 mt-0.5 tabular-nums">
-                          Total: {documents.length} foto · Layout Kertas A4: {columns} Kolom
+                          Total: {validDocuments.length} foto · Layout Kertas A4: {columns} Kolom
                         </p>
                       )}
                     </div>
@@ -211,34 +220,37 @@ export function PdfPreviewModal({
                       gap: `${page.gapMm}mm`,
                     }}
                   >
-                    {page.items.map((doc) => (
-                      <div
-                        key={doc.id}
-                        className="w-full h-full bg-slate-50 border border-slate-200 rounded flex items-center justify-center overflow-hidden p-1"
-                      >
-                        {failedImgs[doc.id] ? (
-                          <div className="text-center text-slate-400 p-2 flex flex-col items-center">
-                            <ImageOff className="w-5 h-5 mb-1" />
-                            <span className="text-[9px] text-slate-500 line-clamp-2">
-                              {doc.title}
-                            </span>
-                          </div>
-                        ) : (
-                          <img
-                            src={doc.photo}
-                            alt={doc.title}
-                            referrerPolicy="no-referrer"
-                            onError={() =>
-                              setFailedImgs((prev) => ({
-                                ...prev,
-                                [doc.id]: true,
-                              }))
-                            }
-                            className="max-w-full max-h-full w-auto h-auto object-contain"
-                          />
-                        )}
-                      </div>
-                    ))}
+                    {page.items.map((doc) => {
+                      const imgKey = `${doc.id}:${doc.photo}`;
+                      return (
+                        <div
+                          key={doc.id}
+                          className="w-full h-full bg-slate-50 border border-slate-200 rounded flex items-center justify-center overflow-hidden p-1"
+                        >
+                          {failedImgs[imgKey] ? (
+                            <div className="text-center text-slate-400 p-2 flex flex-col items-center">
+                              <ImageOff className="w-5 h-5 mb-1" />
+                              <span className="text-[9px] text-slate-500 line-clamp-2">
+                                {doc.title}
+                              </span>
+                            </div>
+                          ) : (
+                            <img
+                              src={doc.photo}
+                              alt={doc.title}
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setFailedImgs((prev) => ({
+                                  ...prev,
+                                  [imgKey]: true,
+                                }))
+                              }
+                              className="max-w-full max-h-full w-auto h-auto object-contain"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               ))

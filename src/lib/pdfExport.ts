@@ -1,5 +1,5 @@
 import type { DocumentItem, GridColumns } from '../types';
-import { sanitizeFileName } from './utils';
+import { hasDisplayablePhoto, sanitizeFileName } from './utils';
 
 export interface PdfPagePlan {
   pageNumber: number;
@@ -11,29 +11,35 @@ export interface PdfPagePlan {
 }
 
 export function buildPdfPages(docs: DocumentItem[], cols: GridColumns): PdfPagePlan[] {
-  if (docs.length === 0) return [];
+  const validDocs = docs.filter((doc) => hasDisplayablePhoto(doc));
+  if (validDocs.length === 0) return [];
   const rowsPerPageMap: Record<GridColumns, number> = { 2: 3, 3: 4, 4: 5 };
   const rowsPerPage = rowsPerPageMap[cols] ?? 4;
   const maxPerPage = cols * rowsPerPage;
-  const totalPages = Math.ceil(docs.length / maxPerPage);
-  const perPage = Math.ceil(docs.length / totalPages);
+  const rawTotalPages = Math.ceil(validDocs.length / maxPerPage);
+  const perPage = Math.ceil(validDocs.length / rawTotalPages);
 
-  const pages: PdfPagePlan[] = [];
-  for (let p = 0; p < totalPages; p++) {
-    const items = docs.slice(p * perPage, (p + 1) * perPage);
-    if (items.length === 0) continue;
+  const nonEmptySlices: DocumentItem[][] = [];
+  for (let p = 0; p < rawTotalPages; p++) {
+    const items = validDocs.slice(p * perPage, (p + 1) * perPage);
+    if (items.length > 0) {
+      nonEmptySlices.push(items);
+    }
+  }
+
+  const totalPages = nonEmptySlices.length;
+  return nonEmptySlices.map((items, idx) => {
     const rows = Math.max(1, Math.ceil(items.length / cols));
     const gapMm = rows <= 2 ? 4 : rows <= 3 ? 3 : 2.2;
-    pages.push({
-      pageNumber: p + 1,
+    return {
+      pageNumber: idx + 1,
       totalPages,
       cols,
       rows,
       gapMm,
       items,
-    });
-  }
-  return pages;
+    };
+  });
 }
 
 interface LoadedCanvasImage {

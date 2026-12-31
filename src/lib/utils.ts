@@ -169,10 +169,33 @@ export function normalizeDocRecord(raw: unknown, idx = 0): DocumentItem {
 }
 
 export function hasDisplayablePhoto(doc: DocumentItem | null | undefined): boolean {
-  if (!doc || !doc.photo) return false;
+  if (!doc || typeof doc.photo !== 'string') return false;
   const trimmed = doc.photo.trim();
   if (!trimmed) return false;
-  return true;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === '-' ||
+    lower === '0' ||
+    lower === 'false' ||
+    lower === 'null' ||
+    lower === 'undefined' ||
+    lower === 'none' ||
+    lower === 'n/a' ||
+    lower === 'kosong' ||
+    lower.includes('placehold.co') ||
+    lower.includes('via.placeholder.com') ||
+    lower.includes('dummyimage.com') ||
+    (lower.startsWith('data:image/svg+xml') && lower.includes('contoh%20lokal'))
+  ) {
+    return false;
+  }
+  return (
+    lower.startsWith('data:image/') ||
+    lower.startsWith('blob:') ||
+    lower.startsWith('https://') ||
+    lower.startsWith('http://') ||
+    lower.startsWith('/')
+  );
 }
 
 export function formatFileSize(bytes: number): string {
