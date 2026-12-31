@@ -1,5 +1,5 @@
 import type { DocumentItem } from '../types';
-import { isValidScriptUrl, normalizeDocRecord, normalizePhotoUrl } from './utils';
+import { getScriptUrlValidationError, normalizeDocRecord, normalizePhotoUrl } from './utils';
 
 const REQUEST_TIMEOUT_MS = 20000;
 
@@ -20,11 +20,12 @@ export interface SheetListResult {
 }
 
 export async function listDocumentsFromSheet(scriptUrl: string): Promise<SheetListResult> {
-  if (!isValidScriptUrl(scriptUrl)) {
+  const urlErr = getScriptUrlValidationError(scriptUrl);
+  if (!scriptUrl.trim() || urlErr) {
     return {
       ok: false,
       documents: [],
-      error: 'URL Web App Google Apps Script tidak valid (harus https://).',
+      error: urlErr || 'URL Web App Google Apps Script belum diisi.',
     };
   }
 
@@ -44,6 +45,15 @@ export async function listDocumentsFromSheet(scriptUrl: string): Promise<SheetLi
     }
 
     const text = await res.text();
+    if (text.trimStart().startsWith('<')) {
+      return {
+        ok: false,
+        documents: [],
+        error:
+          'Akses Web App belum publik (mengarah ke halaman login Google). Deploy ulang dengan "Who has access: Anyone".',
+      };
+    }
+
     let json: { status?: string; data?: unknown[]; message?: string } | null = null;
     try {
       json = JSON.parse(text);
@@ -88,8 +98,9 @@ async function postSheetAction(
   scriptUrl: string,
   payload: Record<string, unknown>
 ): Promise<SheetActionResult> {
-  if (!isValidScriptUrl(scriptUrl)) {
-    return { ok: false, error: 'URL Web App Google Sheets belum diatur atau tidak valid.' };
+  const urlErr = getScriptUrlValidationError(scriptUrl);
+  if (!scriptUrl.trim() || urlErr) {
+    return { ok: false, error: urlErr || 'URL Web App Google Sheets belum diatur.' };
   }
 
   const body = JSON.stringify(payload);
@@ -111,6 +122,13 @@ async function postSheetAction(
     });
 
     const text = await res.text();
+    if (text.trimStart().startsWith('<')) {
+      return {
+        ok: false,
+        error: 'Akses Web App belum publik. Pastikan Deploy ulang dengan "Who has access: Anyone".',
+      };
+    }
+
     let result: { status?: string; message?: string; photo?: string } | null = null;
     try {
       result = JSON.parse(text);
@@ -164,7 +182,9 @@ async function postSheetAction(
 }
 
 export function addDocumentToSheet(scriptUrl: string, doc: DocumentItem) {
-  return postSheetAction(scriptUrl, { action: 'add', data: doc });
+  const { isSample: _ignored, ...cleanDoc } = doc;
+  void _ignored;
+  return postSheetAction(scriptUrl, { action: 'add', data: cleanDoc });
 }
 
 export function moveDocumentInSheet(scriptUrl: string, id: string, newCategory: string) {

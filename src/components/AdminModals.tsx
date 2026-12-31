@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Copy, LogOut, Plus, RotateCcw, ShieldCheck, Table2, Tags, Trash2, X } from 'lucide-react';
 import { DEFAULT_SCRIPT_URL } from '../lib/constants';
-import { isValidScriptUrl } from '../lib/utils';
+import { getScriptUrlValidationError } from '../lib/utils';
 import appsScriptSource from '../../google-apps-script/Code.gs?raw';
 
 interface LoginModalProps {
@@ -335,8 +335,9 @@ export function SheetConfigModal({
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmed = urlInput.trim();
-    if (trimmed && !isValidScriptUrl(trimmed)) {
-      setError('Masukkan URL Web App yang valid diawali https://');
+    const validationError = getScriptUrlValidationError(trimmed);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     setError('');

@@ -202,7 +202,7 @@ export default function App() {
         return;
       }
 
-      // Preserve any local-only records that haven't synced to Sheets yet
+      // Sync remote records cleanly while preserving unsynced local-only records
       if (result.documents.length > 0) {
         setDocuments((prev) => {
           const remoteIds = new Set(result.documents.map((d) => d.id));
@@ -219,6 +219,11 @@ export default function App() {
             }
           });
           return next;
+        });
+      } else {
+        setDocuments((prev) => {
+          const kept = prev.filter((d) => d.isSample || d.status === 'Tersimpan Lokal');
+          return kept;
         });
       }
 

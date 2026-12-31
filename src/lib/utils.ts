@@ -8,13 +8,22 @@ export function normalizeMonthString(raw: unknown): string {
   const str = String(raw).trim();
   if (!str) return '';
 
-  // Already YYYY-MM or ISO starting with YYYY-MM
-  const isoMatch = str.match(/^(\d{4})-(\d{1,2})/);
-  if (isoMatch) {
-    const year = isoMatch[1];
-    const month = isoMatch[2].padStart(2, '0');
-    const monthNum = Number(month);
+  // Date-only YYYY-MM or YYYY-MM-DD (no time/timezone suffix)
+  const dateOnlyMatch = str.match(/^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/);
+  if (dateOnlyMatch) {
+    const year = dateOnlyMatch[1];
+    const monthNum = Number(dateOnlyMatch[2]);
     if (monthNum >= 1 && monthNum <= 12) {
+      return `${year}-${String(monthNum).padStart(2, '0')}`;
+    }
+  }
+
+  // ISO timestamp with timezone (e.g. 2026-11-30T17:00:00.000Z in WIB is Dec 2026)
+  if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {
+    const parsedIso = new Date(str);
+    if (!Number.isNaN(parsedIso.getTime())) {
+      const year = parsedIso.getFullYear();
+      const month = String(parsedIso.getMonth() + 1).padStart(2, '0');
       return `${year}-${month}`;
     }
   }
@@ -99,8 +108,8 @@ export function normalizePhotoUrl(rawUrl: string): string {
     return `https://drive.google.com/thumbnail?id=${fileMatch[1]}&sz=w1200`;
   }
 
-  // Match https://drive.google.com/open?id=<ID> or uc?id=<ID>
-  const queryMatch = url.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?[^#]*[?&]id=([a-zA-Z0-9_-]+)/);
+  // Match https://drive.google.com/open?id=<ID> or uc?id=<ID> or uc?export=view&id=<ID>
+  const queryMatch = url.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/);
   if (queryMatch?.[1] && !url.includes('drive.google.com/thumbnail?')) {
     return `https://drive.google.com/thumbnail?id=${queryMatch[1]}&sz=w1200`;
   }
@@ -122,6 +131,21 @@ export function isValidScriptUrl(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function getScriptUrlValidationError(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (!isValidScriptUrl(trimmed)) {
+    return 'Masukkan URL Web App yang valid diawali https://';
+  }
+  if (trimmed.includes('docs.google.com/spreadsheets')) {
+    return 'Ini link Google Spreadsheet, bukan URL Web App. Gunakan URL hasil Deploy Apps Script yang berakhiran /exec.';
+  }
+  if (trimmed.includes('script.google.com') && trimmed.includes('/edit')) {
+    return 'Ini link editor Apps Script (/edit). Klik Deploy → Web App lalu salin URL yang berakhiran /exec.';
+  }
+  return null;
 }
 
 export function normalizeDocRecord(raw: unknown, idx = 0): DocumentItem {

@@ -25,8 +25,24 @@ const HEADERS = [
   'photo',
 ];
 
+const HEADER_ALIASES = {
+  id: ['id', 'kode', 'doc_id'],
+  category: ['category', 'kategori', 'jenis'],
+  title: ['title', 'judul', 'nama'],
+  date: ['date', 'tanggal', 'bulan', 'periode'],
+  location: ['location', 'lokasi', 'area'],
+  reporter: ['reporter', 'pelapor', 'petugas', 'user'],
+  status: ['status', 'keterangan'],
+  description: ['description', 'deskripsi', 'catatan', 'detail'],
+  photo: ['photo', 'foto', 'gambar', 'image', 'url', 'link'],
+};
+
+function setupDatabase() {
+  return satupdatabase();
+}
+
 function satupdatabase() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
     sheet = ss.insertSheet(SHEET_NAME);
@@ -35,9 +51,21 @@ function satupdatabase() {
     sheet.appendRow(HEADERS);
     sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
     sheet.setFrozenRows(1);
+    // Pastikan kolom date/bulan (kolom 4) disimpan sebagai teks agar "2026-12" tidak berubah jadi Date object
+    sheet.getRange(1, 4, sheet.getMaxRows(), 1).setNumberFormat('@');
   }
   getOrCreateFolder_();
   return 'Setup database Dokumentasi Sampur selesai.';
+}
+
+function getSpreadsheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error(
+      'Script harus dibuka dari dalam Google Spreadsheet (Ekstensi -> Apps Script).'
+    );
+  }
+  return ss;
 }
 
 function getOrCreateFolder_() {
@@ -49,13 +77,75 @@ function getOrCreateFolder_() {
 }
 
 function getSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
     satupdatabase();
     sheet = ss.getSheetByName(SHEET_NAME);
   }
   return sheet;
+}
+
+function buildColumnMap_(headerRow) {
+  const normalizedHeaders = (headerRow || []).map(function (h) {
+    return String(h || '')
+      .trim()
+      .toLowerCase();
+  });
+
+  const map = {};
+  const fallbackIndex = {
+    id: 0,
+    category: 1,
+    title: 2,
+    date: 3,
+    location: 4,
+    reporter: 5,
+    status: 6,
+    description: 7,
+    photo: 8,
+  };
+
+  Object.keys(HEADER_ALIASES).forEach(function (field) {
+    const aliases = HEADER_ALIASES[field];
+    let found = -1;
+    for (let i = 0; i < normalizedHeaders.length; i++) {
+      if (aliases.indexOf(normalizedHeaders[i]) !== -1) {
+        found = i;
+        break;
+      }
+    }
+    map[field] = found !== -1 ? found : fallbackIndex[field];
+  });
+
+  return map;
+}
+
+function formatDateCell_(val) {
+  if (val === null || val === undefined || val === '') return '';
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM');
+  }
+  return String(val).trim();
+}
+
+function extractDriveFileId_(url) {
+  if (!url || typeof url !== 'string') return '';
+  const fileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch && fileMatch[1]) return fileMatch[1];
+  const queryMatch = url.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/);
+  if (queryMatch && queryMatch[1]) return queryMatch[1];
+  return '';
+}
+
+function trashDrivePhotoSafely_(url) {
+  const fileId = extractDriveFileId_(url);
+  if (!fileId) return;
+  try {
+    DriveApp.getFileById(fileId).setTrashed(true);
+  } catch (err) {
+    // Abaikan jika file sudah terhapus atau bukan milik akun ini
+  }
 }
 
 function jsonResponse_(payload) {
@@ -78,7 +168,11 @@ function savePhotoToDrive_(dataUrl, fileName) {
   const ext = mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : 'jpg';
   const safeName = String(fileName || 'foto').replace(/[^a-zA-Z0-9_-]/g, '_');
 
-  const blob = Utilities.newBlob(Utilities.base64Decode(base64Data), mimeType, safeName + '.' + ext);
+  const blob = Utilities.newBlob(
+    Utilities.base64Decode(base64Data),
+    mimeType,
+    safeName + '.' + ext
+  );
   const folder = getOrCreateFolder_();
   const file = folder.createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -89,6 +183,15 @@ function savePhotoToDrive_(dataUrl, fileName) {
 function doGet(e) {
   try {
     const action = (e && e.parameter && e.parameter.action) || 'list';
+
+    if (action === 'ping') {
+      return jsonResponse_({
+        status: 'success',
+        message: 'Backend Dokumentasi Sampur aktif.',
+        sheet: SHEET_NAME,
+      });
+    }
+
     if (action !== 'list') {
       return jsonResponse_({ status: 'error', message: 'Action tidak dikenal: ' + action });
     }
@@ -99,20 +202,23 @@ function doGet(e) {
       return jsonResponse_({ status: 'success', data: [] });
     }
 
+    const col = buildColumnMap_(values[0]);
     const rows = [];
     for (let i = 1; i < values.length; i++) {
       const row = values[i];
-      if (!row[0]) continue;
+      const id = String(row[col.id] || '').trim();
+      if (!id) continue;
+
       rows.push({
-        id: String(row[0] || ''),
-        category: String(row[1] || ''),
-        title: String(row[2] || ''),
-        date: row[3] instanceof Date ? Utilities.formatDate(row[3], Session.getScriptTimeZone(), 'yyyy-MM') : String(row[3] || ''),
-        location: String(row[4] || ''),
-        reporter: String(row[5] || ''),
-        status: String(row[6] || 'Selesai'),
-        description: String(row[7] || ''),
-        photo: String(row[8] || ''),
+        id: id,
+        category: String(row[col.category] || '').trim(),
+        title: String(row[col.title] || '').trim(),
+        date: formatDateCell_(row[col.date]),
+        location: String(row[col.location] || '').trim(),
+        reporter: String(row[col.reporter] || '').trim(),
+        status: String(row[col.status] || 'Selesai').trim(),
+        description: String(row[col.description] || '').trim(),
+        photo: String(row[col.photo] || '').trim(),
       });
     }
 
@@ -124,52 +230,94 @@ function doGet(e) {
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
+  let hasLock = false;
   try {
-    lock.waitLock(15000);
-    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    hasLock = lock.tryLock(15000);
+    if (!hasLock) {
+      return jsonResponse_({
+        status: 'error',
+        message: 'Server sedang sibuk memproses permintaan lain. Silakan coba lagi.',
+      });
+    }
+
+    const rawBody = (e && e.postData && e.postData.contents) || '{}';
+    const body = JSON.parse(rawBody);
     const action = body.action;
     const sheet = getSheet_();
+    const values = sheet.getDataRange().getValues();
+    const headerRow = values.length > 0 ? values[0] : HEADERS;
+    const col = buildColumnMap_(headerRow);
 
     if (action === 'add') {
       const d = body.data || {};
-      const id = String(d.id || 'doc-' + new Date().getTime());
+      const id = String(d.id || 'doc-' + new Date().getTime()).trim();
+      const dateText = formatDateCell_(d.date);
+
+      // Cegah duplikat jika request add yang sama dikirim ulang setelah timeout/no-cors
+      let existingRowIndex = -1;
+      for (let i = 1; i < values.length; i++) {
+        if (String(values[i][col.id] || '').trim() === id) {
+          existingRowIndex = i + 1;
+          break;
+        }
+      }
+
       const photoUrl = savePhotoToDrive_(d.photo, id);
+      const safeRow = new Array(Math.max(HEADERS.length, headerRow.length)).fill('');
+      safeRow[col.id] = id;
+      safeRow[col.category] = String(d.category || '').trim();
+      safeRow[col.title] = String(d.title || '').trim();
+      safeRow[col.date] = dateText ? "'" + dateText : '';
+      safeRow[col.location] = String(d.location || '').trim();
+      safeRow[col.reporter] = String(d.reporter || '').trim();
+      safeRow[col.status] = String(d.status || 'Tersimpan').trim();
+      safeRow[col.description] = String(d.description || '').trim();
+      safeRow[col.photo] = photoUrl;
 
-      sheet.appendRow([
-        id,
-        String(d.category || ''),
-        String(d.title || ''),
-        String(d.date || ''),
-        String(d.location || ''),
-        String(d.reporter || ''),
-        String(d.status || 'Tersimpan'),
-        String(d.description || ''),
-        photoUrl,
-      ]);
+      if (existingRowIndex !== -1) {
+        const prevPhoto = String(values[existingRowIndex - 1][col.photo] || '').trim();
+        if (!photoUrl && prevPhoto) {
+          safeRow[col.photo] = prevPhoto;
+        }
+        sheet.getRange(existingRowIndex, 1, 1, safeRow.length).setValues([safeRow]);
+        return jsonResponse_({
+          status: 'success',
+          id: id,
+          photo: safeRow[col.photo],
+          updated: true,
+        });
+      }
 
+      sheet.appendRow(safeRow);
       return jsonResponse_({ status: 'success', id: id, photo: photoUrl });
     }
 
     if (action === 'move') {
-      const targetId = String(body.id || '');
-      const newCategory = String(body.newCategory || '');
-      const values = sheet.getDataRange().getValues();
+      const targetId = String(body.id || '').trim();
+      const newCategory = String(body.newCategory || '').trim();
+      if (!targetId || !newCategory) {
+        return jsonResponse_({ status: 'error', message: 'ID dan kategori tujuan wajib diisi.' });
+      }
       for (let i = 1; i < values.length; i++) {
-        if (String(values[i][0]) === targetId) {
-          sheet.getRange(i + 1, 2).setValue(newCategory);
-          return jsonResponse_({ status: 'success' });
+        if (String(values[i][col.id] || '').trim() === targetId) {
+          sheet.getRange(i + 1, col.category + 1).setValue(newCategory);
+          return jsonResponse_({ status: 'success', id: targetId, category: newCategory });
         }
       }
       return jsonResponse_({ status: 'error', message: 'Data tidak ditemukan.' });
     }
 
     if (action === 'delete') {
-      const targetId = String(body.id || '');
-      const values = sheet.getDataRange().getValues();
+      const targetId = String(body.id || '').trim();
+      if (!targetId) {
+        return jsonResponse_({ status: 'error', message: 'ID wajib diisi.' });
+      }
       for (let i = 1; i < values.length; i++) {
-        if (String(values[i][0]) === targetId) {
+        if (String(values[i][col.id] || '').trim() === targetId) {
+          const photoUrl = String(values[i][col.photo] || '').trim();
           sheet.deleteRow(i + 1);
-          return jsonResponse_({ status: 'success' });
+          trashDrivePhotoSafely_(photoUrl);
+          return jsonResponse_({ status: 'success', id: targetId });
         }
       }
       return jsonResponse_({ status: 'error', message: 'Data tidak ditemukan.' });
@@ -179,6 +327,8 @@ function doPost(e) {
   } catch (err) {
     return jsonResponse_({ status: 'error', message: String(err) });
   } finally {
-    lock.releaseLock();
+    if (hasLock) {
+      lock.releaseLock();
+    }
   }
 }
