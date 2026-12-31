@@ -1,0 +1,6 @@
+{
+  "name": "Dokumentasi Sampur",
+  "description": "Aplikasi dokumentasi pengawasan dan operasional lapangan dengan manajemen kategori, sinkronisasi Google Sheets, dan ekspor PDF A4.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

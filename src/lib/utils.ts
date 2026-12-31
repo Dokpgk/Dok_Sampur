@@ -1,0 +1,246 @@
+import type { DocumentItem } from '../types';
+
+/**
+ * Normalizes various date/month formats from local input or Google Sheets into YYYY-MM.
+ */
+export function normalizeMonthString(raw: unknown): string {
+  if (raw === undefined || raw === null) return '';
+  const str = String(raw).trim();
+  if (!str) return '';
+
+  // Already YYYY-MM or ISO starting with YYYY-MM
+  const isoMatch = str.match(/^(\d{4})-(\d{1,2})/);
+  if (isoMatch) {
+    const year = isoMatch[1];
+    const month = isoMatch[2].padStart(2, '0');
+    const monthNum = Number(month);
+    if (monthNum >= 1 && monthNum <= 12) {
+      return `${year}-${month}`;
+    }
+  }
+
+  // DD/MM/YYYY or D/M/YYYY
+  const dmyMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dmyMatch) {
+    const month = dmyMatch[2].padStart(2, '0');
+    const monthNum = Number(month);
+    if (monthNum >= 1 && monthNum <= 12) {
+      return `${dmyMatch[3]}-${month}`;
+    }
+  }
+
+  // MM/YYYY
+  const myMatch = str.match(/^(\d{1,2})\/(\d{4})$/);
+  if (myMatch) {
+    const month = myMatch[1].padStart(2, '0');
+    const monthNum = Number(month);
+    if (monthNum >= 1 && monthNum <= 12) {
+      return `${myMatch[2]}-${month}`;
+    }
+  }
+
+  // Fallback: Date parser for Google Sheets Date strings (e.g. "Tue Dec 01 2026 ...")
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    const year = parsed.getFullYear();
+    const month = String(parsed.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}`;
+  }
+
+  return str;
+}
+
+export function getCurrentMonthValue(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function formatDateIndo(dateStr: string): string {
+  if (!dateStr) return '-';
+  const normalized = normalizeMonthString(dateStr);
+
+  if (/^\d{4}-\d{2}$/.test(normalized)) {
+    const parsed = new Date(`${normalized}-01T00:00:00`);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString('id-ID', {
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+  }
+
+  const parsed = new Date(dateStr);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+
+  return dateStr;
+}
+
+/**
+ * Converts common Google Drive viewer/share links into direct embeddable image URLs.
+ */
+export function normalizePhotoUrl(rawUrl: string): string {
+  const url = rawUrl.trim();
+  if (!url) return '';
+
+  // Keep data URLs and blob URLs untouched
+  if (url.startsWith('data:') || url.startsWith('blob:')) {
+    return url;
+  }
+
+  // Match https://drive.google.com/file/d/<ID>/view...
+  const fileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch?.[1]) {
+    return `https://drive.google.com/thumbnail?id=${fileMatch[1]}&sz=w1200`;
+  }
+
+  // Match https://drive.google.com/open?id=<ID> or uc?id=<ID>
+  const queryMatch = url.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?[^#]*[?&]id=([a-zA-Z0-9_-]+)/);
+  if (queryMatch?.[1] && !url.includes('drive.google.com/thumbnail?')) {
+    return `https://drive.google.com/thumbnail?id=${queryMatch[1]}&sz=w1200`;
+  }
+
+  // Match bare googleusercontent or https/http URLs
+  if (url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/')) {
+    return url;
+  }
+
+  return '';
+}
+
+export function isValidScriptUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeDocRecord(raw: unknown, idx = 0): DocumentItem {
+  const item = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const photoRaw = item.photo !== undefined && item.photo !== null ? String(item.photo) : '';
+  const photo = normalizePhotoUrl(photoRaw);
+  const category = String(item.category || 'Safety Talk').trim() || 'Safety Talk';
+  const normalizedDate = normalizeMonthString(item.date);
+
+  return {
+    id: String(item.id || `doc-remote-${Date.now()}-${idx}`),
+    category,
+    title: String(item.title || `Dokumentasi ${category}`).trim(),
+    date: normalizedDate,
+    location: String(item.location || '-').trim() || '-',
+    reporter: String(item.reporter || '-').trim() || '-',
+    status: String(item.status || 'Selesai').trim() || 'Selesai',
+    description: String(item.description || '').trim(),
+    photo,
+    isSample: Boolean(item.isSample),
+  };
+}
+
+export function hasDisplayablePhoto(doc: DocumentItem | null | undefined): boolean {
+  if (!doc || !doc.photo) return false;
+  const trimmed = doc.photo.trim();
+  if (!trimmed) return false;
+  return true;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!bytes || bytes <= 0) return '0 KB';
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function estimateDataUrlBytes(dataUrl: string): number {
+  if (!dataUrl || !dataUrl.includes(',')) return 0;
+  const base64Length = dataUrl.split(',')[1]?.length ?? 0;
+  return Math.round((base64Length * 3) / 4);
+}
+
+export function compressImageFile(
+  file: File,
+  maxDim = 1280,
+  initialQuality = 0.78
+): Promise<{ dataUrl: string; originalSize: number; compressedSize: number } | null> {
+  return new Promise((resolve) => {
+    if (!file.type.startsWith('image/')) {
+      resolve(null);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const rawDataUrl = typeof e.target?.result === 'string' ? e.target.result : '';
+      if (!rawDataUrl) {
+        resolve(null);
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve({
+            dataUrl: rawDataUrl,
+            originalSize: file.size || 0,
+            compressedSize: estimateDataUrlBytes(rawDataUrl),
+          });
+          return;
+        }
+
+        const width = img.naturalWidth || img.width;
+        const height = img.naturalHeight || img.height;
+        let currentMaxDim = maxDim;
+        let currentQuality = initialQuality;
+        let dataUrl = rawDataUrl;
+
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const longest = Math.max(width, height);
+          const scale = longest > currentMaxDim ? currentMaxDim / longest : 1;
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+
+          if (estimateDataUrlBytes(dataUrl) <= 420 * 1024) {
+            break;
+          }
+          if (currentQuality > 0.45) {
+            currentQuality -= 0.1;
+          } else {
+            currentMaxDim = Math.max(480, Math.round(currentMaxDim * 0.8));
+          }
+        }
+
+        resolve({
+          dataUrl,
+          originalSize: file.size || 0,
+          compressedSize: estimateDataUrlBytes(dataUrl),
+        });
+      };
+      img.onerror = () =>
+        resolve({
+          dataUrl: rawDataUrl,
+          originalSize: file.size || 0,
+          compressedSize: estimateDataUrlBytes(rawDataUrl),
+        });
+      img.src = rawDataUrl;
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
+export function sanitizeFileName(name: string): string {
+  return name.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'Dokumentasi';
+}
