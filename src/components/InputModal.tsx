@@ -144,7 +144,7 @@ export function InputModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) onClose();
       }}
@@ -153,9 +153,9 @@ export function InputModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="input-modal-title"
-        className="bg-white border border-slate-200 rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden modal-enter"
+        className="bg-white border border-slate-200 rounded-2xl shadow-xl w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden modal-enter"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200">
           <h3 id="input-modal-title" className="text-base font-bold text-slate-900">
             Input Dokumentasi
           </h3>
@@ -164,13 +164,13 @@ export function InputModal({
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Tutup modal input"
-            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="input-category" className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -360,19 +360,19 @@ export function InputModal({
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+              className="h-10 px-4 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSubmitting || isCompressing}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-sky-900 hover:bg-sky-800 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold text-white bg-sky-900 hover:bg-sky-800 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
             >
               {isSubmitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

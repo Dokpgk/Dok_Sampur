@@ -102,7 +102,12 @@ function readInitialDocuments(): DocumentItem[] {
             if (!item || typeof item !== 'object') return false;
             const rec = item as Record<string, unknown>;
             if (rec.isSample === true) return false;
-            if (typeof rec.id === 'string' && rec.id.startsWith('sample-')) return false;
+            if (
+              typeof rec.id === 'string' &&
+              rec.id.trim().toLowerCase().startsWith('sample-')
+            ) {
+              return false;
+            }
             return true;
           })
           .map((item, idx) => normalizeDocRecord(item, idx))
@@ -231,17 +236,22 @@ export default function App() {
         return;
       }
 
-      if (result.documents.length > 0) {
+      const uploadedRemoteDocs = result.documents.filter((doc) => hasDisplayablePhoto(doc));
+
+      if (uploadedRemoteDocs.length > 0) {
         setDocuments((prev) => {
-          const remoteIds = new Set(result.documents.map((d) => d.id));
+          const remoteIds = new Set(uploadedRemoteDocs.map((d) => d.id));
           const unsyncedLocal = prev.filter(
-            (d) => d.status === 'Tersimpan Lokal' && !remoteIds.has(d.id)
+            (d) =>
+              d.status === 'Tersimpan Lokal' &&
+              !remoteIds.has(d.id) &&
+              hasDisplayablePhoto(d)
           );
-          return [...unsyncedLocal, ...result.documents];
+          return [...unsyncedLocal, ...uploadedRemoteDocs];
         });
         setCategories((prev) => {
           const next = [...prev];
-          result.documents.forEach((doc) => {
+          uploadedRemoteDocs.forEach((doc) => {
             if (doc.category && !next.includes(doc.category)) {
               next.push(doc.category);
             }
@@ -249,7 +259,9 @@ export default function App() {
           return next;
         });
       } else {
-        setDocuments((prev) => prev.filter((d) => d.status === 'Tersimpan Lokal'));
+        setDocuments((prev) =>
+          prev.filter((d) => d.status === 'Tersimpan Lokal' && hasDisplayablePhoto(d))
+        );
       }
 
       setFailedPhotoUrls({});
@@ -258,7 +270,7 @@ export default function App() {
 
       if (showFeedback) {
         showToast(
-          `Sinkronisasi selesai (${result.documents.length} data dari Sheets).`,
+          `Sinkronisasi selesai (${uploadedRemoteDocs.length} foto upload dari Sheets).`,
           'success'
         );
       }
@@ -634,8 +646,8 @@ export default function App() {
           onOpenInput={() => setInputOpen(true)}
         />
 
-        <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex flex-col lg:flex-row gap-5 items-start">
+        <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="flex flex-col lg:flex-row gap-3.5 sm:gap-5 items-start">
             <Sidebar
               categories={categories}
               countsByCategory={countsByCategory}
@@ -655,29 +667,30 @@ export default function App() {
               draggedDocId={draggedDocId}
             />
 
-            <main className="flex-1 w-full min-w-0 space-y-4">
+            <main className="flex-1 w-full min-w-0 space-y-3.5 sm:space-y-4">
               {/* Workspace Toolbar */}
-              <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-3 border-b border-slate-100">
+              <section className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+                <div className="flex items-baseline justify-between gap-3 pb-3 border-b border-slate-100">
                   <div className="min-w-0">
-                    <h1 className="text-xl font-bold text-slate-900 tracking-tight truncate">
+                    <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">
                       {currentCategory}
                     </h1>
                     {CATEGORY_DESCRIPTIONS[currentCategory] && (
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="hidden sm:block text-xs text-slate-500 mt-0.5 leading-relaxed">
                         {CATEGORY_DESCRIPTIONS[currentCategory]}
                       </p>
                     )}
                   </div>
-                  <p className="text-xs font-mono text-slate-500 tabular-nums shrink-0">
-                    {countableDocuments.length} foto ditampilkan
+                  <p className="text-xs font-mono text-slate-500 tabular-nums shrink-0 whitespace-nowrap">
+                    {countableDocuments.length} foto
+                    <span className="hidden sm:inline"> ditampilkan</span>
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
                     <div
-                      className="inline-flex items-center gap-0.5 p-1 bg-slate-100 rounded-lg border border-slate-200"
+                      className="inline-flex items-center gap-0.5 p-1 bg-slate-100 rounded-lg border border-slate-200 shrink-0 h-10"
                       role="group"
                       aria-label="Jumlah kolom foto"
                     >
@@ -686,7 +699,7 @@ export default function App() {
                           key={col}
                           type="button"
                           onClick={() => setGridCols(col)}
-                          className={`px-3 py-1 rounded-md text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                          className={`w-7 h-full rounded-md text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
                             gridCols === col
                               ? 'bg-sky-900 text-white'
                               : 'text-slate-600 hover:text-slate-900'
@@ -697,28 +710,13 @@ export default function App() {
                       ))}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (countableDocuments.length === 0) {
-                          showToast('Tidak ada foto valid untuk dicetak atau disimpan PDF.', 'info');
-                          return;
-                        }
-                        setPdfPreviewOpen(true);
-                      }}
-                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Cetak / PDF</span>
-                    </button>
-
-                    <label className="inline-flex items-center gap-1.5 h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus-within:ring-2 focus-within:ring-sky-500/30 focus-within:border-sky-500">
+                    <label className="flex-1 md:flex-none min-w-0 inline-flex items-center gap-1.5 h-10 px-2.5 sm:px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus-within:ring-2 focus-within:ring-sky-500/30 focus-within:border-sky-500">
                       <Calendar className="w-3.5 h-3.5 text-sky-700 shrink-0" />
                       <span className="sr-only">Filter bulan</span>
                       <select
                         value={selectedMonth}
                         onChange={(e) => setSelectedMonth(e.target.value)}
-                        className="bg-transparent font-medium text-slate-700 focus:outline-none cursor-pointer pr-1"
+                        className="w-full min-w-0 bg-transparent font-medium text-slate-700 focus:outline-none cursor-pointer pr-1 truncate"
                       >
                         <option value="">Semua Bulan</option>
                         {monthOptions.map((m) => (
@@ -728,25 +726,41 @@ export default function App() {
                         ))}
                       </select>
                     </label>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (countableDocuments.length === 0) {
+                          showToast('Tidak ada foto valid untuk dicetak atau disimpan PDF.', 'info');
+                          return;
+                        }
+                        setPdfPreviewOpen(true);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 h-10 px-3 sm:px-3.5 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span className="sm:hidden">PDF</span>
+                      <span className="hidden sm:inline">Cetak / PDF</span>
+                    </button>
                   </div>
 
-                  <div className="relative w-full sm:w-56">
+                  <div className="relative w-full md:w-56 lg:w-64 shrink-0">
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Cari judul, lokasi, pelapor..."
-                      className="w-full h-9 pl-8 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 focus:bg-white transition-colors"
+                      className="w-full h-10 pl-8 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 focus:bg-white transition-colors"
                     />
                   </div>
                 </div>
               </section>
 
               {countableDocuments.length > 0 && (
-                <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-sky-900 text-white">
+                <div className="flex items-center gap-2.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-sky-900 text-white">
                   <Camera className="w-4 h-4 text-amber-300 shrink-0" />
-                  <h2 className="text-sm font-semibold truncate">{monthHeaderText}</h2>
+                  <h2 className="text-xs sm:text-sm font-semibold truncate">{monthHeaderText}</h2>
                 </div>
               )}
 

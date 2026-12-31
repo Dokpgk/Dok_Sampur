@@ -21,7 +21,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
   return (
     <div
       id="toast-container"
-      className="fixed bottom-5 right-5 z-[70] max-w-sm modal-enter no-print"
+      className="fixed inset-x-3 bottom-4 sm:left-auto sm:right-5 sm:bottom-5 z-[70] sm:max-w-sm modal-enter no-print"
       role="status"
       aria-live="polite"
     >

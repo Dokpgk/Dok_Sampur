@@ -40,7 +40,7 @@ export function DetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isBusy) onClose();
       }}
@@ -49,7 +49,7 @@ export function DetailModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="detail-modal-title"
-        className="bg-white border border-slate-200 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden modal-enter"
+        className="bg-white border border-slate-200 rounded-2xl shadow-xl w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden modal-enter"
       >
         <div className="relative bg-slate-950 shrink-0 flex items-center justify-center min-h-[200px]">
           {imgFailed ? (
@@ -89,9 +89,9 @@ export function DetailModal({
           )}
         </div>
 
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
           <div>
-            <h3 id="detail-modal-title" className="text-lg font-bold text-slate-900 leading-snug">
+            <h3 id="detail-modal-title" className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
               {doc.title}
             </h3>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
@@ -121,13 +121,13 @@ export function DetailModal({
               <ArrowRightLeft className="w-3.5 h-3.5 text-sky-700" />
               <span>Pindahkan ke Kategori Lain</span>
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <select
                 id="detail-move-select"
                 value={targetCategory}
                 onChange={(e) => setTargetCategory(e.target.value)}
                 disabled={isBusy}
-                className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 focus:bg-white transition-colors"
+                className="flex-1 h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 focus:bg-white transition-colors"
               >
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>
@@ -139,7 +139,7 @@ export function DetailModal({
                 type="button"
                 disabled={isBusy || targetCategory === doc.category}
                 onClick={() => onRequestMoveCategory(doc, targetCategory)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-900 hover:bg-sky-800 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 bg-sky-900 hover:bg-sky-800 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
               >
                 {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Pindahkan</span>
@@ -152,7 +152,7 @@ export function DetailModal({
               type="button"
               disabled={isBusy}
               onClick={() => onRequestDelete(doc)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-rose-700 bg-rose-50 hover:bg-rose-100 text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 text-rose-700 bg-rose-50 hover:bg-rose-100 text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
               <span>Hapus</span>
@@ -161,7 +161,7 @@ export function DetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors cursor-pointer"
+              className="h-10 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors cursor-pointer"
             >
               Tutup
             </button>

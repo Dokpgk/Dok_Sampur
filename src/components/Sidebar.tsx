@@ -50,8 +50,8 @@ export function Sidebar({
 
   return (
     <aside className="w-full lg:w-64 shrink-0">
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 lg:sticky lg:top-20">
-        <div className="flex items-center justify-between px-2 pb-3 mb-2 border-b border-slate-100">
+      <div className="bg-white border border-slate-200 rounded-2xl p-2 sm:p-3 lg:p-4 lg:sticky lg:top-20">
+        <div className="hidden lg:flex items-center justify-between px-2 pb-3 mb-2 border-b border-slate-100">
           <h2 className="text-xs font-semibold text-slate-500">Kategori</h2>
           {isAdmin && (
             <button
@@ -66,7 +66,10 @@ export function Sidebar({
           )}
         </div>
 
-        <nav className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1.5" aria-label="Kategori Dokumentasi">
+        <nav
+          className="flex lg:flex-col items-center lg:items-stretch gap-1.5 overflow-x-auto lg:overflow-visible no-scrollbar"
+          aria-label="Kategori Dokumentasi"
+        >
           {categories.map((cat) => {
             const style = getCategoryStyle(cat);
             const count = countsByCategory[cat] ?? 0;
@@ -81,7 +84,7 @@ export function Sidebar({
                 onDragOver={(e) => handleDragOver(e, cat)}
                 onDragLeave={() => handleDragLeave(cat)}
                 onDrop={(e) => handleDrop(e, cat)}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                className={`shrink-0 lg:shrink lg:w-full flex items-center justify-between gap-2.5 h-10 lg:h-auto px-3 lg:py-2.5 rounded-xl text-[13px] sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
                   isDropTarget
                     ? 'bg-sky-50 text-sky-900 outline-2 outline-dashed outline-sky-500 -outline-offset-2'
                     : isActive
@@ -89,9 +92,9 @@ export function Sidebar({
                       : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
+                <span className="flex items-center gap-2 min-w-0">
                   <span
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                    className={`w-6 h-6 lg:w-7 lg:h-7 rounded-lg flex items-center justify-center shrink-0 ${
                       isActive
                         ? 'bg-white/15 text-white'
                         : `${style.softBgClass} ${style.iconColorClass}`
@@ -99,7 +102,7 @@ export function Sidebar({
                   >
                     <CategoryIcon category={cat} className="w-3.5 h-3.5" />
                   </span>
-                  <span className="truncate">{cat}</span>
+                  <span className="lg:truncate">{cat}</span>
                 </span>
                 <span
                   className={`font-mono text-xs tabular-nums shrink-0 ${
@@ -111,9 +114,21 @@ export function Sidebar({
               </button>
             );
           })}
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onOpenManageCategories}
+              title="Edit Jenis Dokumentasi (Admin)"
+              className="lg:hidden shrink-0 inline-flex items-center gap-1.5 h-10 px-3 rounded-xl text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>Edit</span>
+            </button>
+          )}
         </nav>
 
-        <div className="mt-4 pt-3 border-t border-slate-100 px-2 flex items-center justify-between text-xs text-slate-500">
+        <div className="hidden lg:flex mt-4 pt-3 border-t border-slate-100 px-2 items-center justify-between text-xs text-slate-500">
           <span className="truncate">Seret foto untuk pindah kategori</span>
           <button
             type="button"

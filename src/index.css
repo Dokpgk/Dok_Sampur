@@ -9,9 +9,10 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #f3f6fa;
+    background-color: #e5e7eb;
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 
   /* Custom subtle scrollbars */
@@ -29,6 +30,14 @@
   ::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
   }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes modalEnter {
@@ -109,6 +118,19 @@
     margin: 0 !important;
   }
 
+  body.printing-preview .a4-sheet-wrapper {
+    width: 210mm !important;
+    height: 296.5mm !important;
+    margin: 0 !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  body.printing-preview .a4-sheet-wrapper:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
   body.printing-preview .a4-sheet {
     box-shadow: none !important;
     border: none !important;
@@ -116,12 +138,6 @@
     margin: 0 !important;
     width: 210mm !important;
     height: 296.5mm !important;
-    page-break-after: always !important;
-    break-after: page !important;
-  }
-
-  body.printing-preview .a4-sheet:last-child {
-    page-break-after: auto !important;
-    break-after: auto !important;
+    transform: none !important;
   }
 }

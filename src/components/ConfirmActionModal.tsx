@@ -36,7 +36,7 @@ export function ConfirmActionModal({
         aria-labelledby="confirm-action-title"
         className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden modal-enter"
       >
-        <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
+        <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
             <div
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
@@ -54,22 +54,22 @@ export function ConfirmActionModal({
             onClick={onCancel}
             disabled={isBusy}
             aria-label="Tutup dialog konfirmasi"
-            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-6 py-5">
+        <div className="px-4 sm:px-6 py-4 sm:py-5">
           <p className="text-sm text-slate-600 leading-relaxed">{description}</p>
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-6 py-3.5 bg-slate-50 border-t border-slate-100">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-100">
           <button
             type="button"
             onClick={onCancel}
             disabled={isBusy}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer"
+            className="h-10 px-4 rounded-lg text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer"
           >
             Batal
           </button>
@@ -77,7 +77,7 @@ export function ConfirmActionModal({
             type="button"
             onClick={onConfirm}
             disabled={isBusy}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60 cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg text-sm font-semibold text-white disabled:opacity-60 cursor-pointer ${
               tone === 'danger'
                 ? 'bg-rose-600 hover:bg-rose-700'
                 : 'bg-sky-900 hover:bg-sky-800'

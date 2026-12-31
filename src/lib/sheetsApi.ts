@@ -1,5 +1,10 @@
 import type { DocumentItem } from '../types';
-import { getScriptUrlValidationError, normalizeDocRecord, normalizePhotoUrl } from './utils';
+import {
+  getScriptUrlValidationError,
+  hasDisplayablePhoto,
+  normalizeDocRecord,
+  normalizePhotoUrl,
+} from './utils';
 
 const REQUEST_TIMEOUT_MS = 20000;
 
@@ -74,8 +79,17 @@ export async function listDocumentsFromSheet(scriptUrl: string): Promise<SheetLi
     }
 
     const normalized = json.data
+      .filter((item) => {
+        if (!item || typeof item !== 'object') return false;
+        const rec = item as Record<string, unknown>;
+        if (rec.isSample === true) return false;
+        if (typeof rec.id === 'string' && rec.id.trim().toLowerCase().startsWith('sample-')) {
+          return false;
+        }
+        return true;
+      })
       .map((item, idx) => normalizeDocRecord(item, idx))
-      .filter((item) => Boolean(item.id));
+      .filter((item) => Boolean(item.id) && hasDisplayablePhoto(item));
 
     return { ok: true, documents: normalized };
   } catch (err) {
